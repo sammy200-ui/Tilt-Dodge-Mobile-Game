@@ -1,30 +1,26 @@
 import { StatusBar } from "expo-status-bar";
 import { useState, useEffect, useRef } from "react";
-import { View, StyleSheet, Dimensions, Text, TouchableOpacity, Alert } from "react-native";
+import { View, StyleSheet, Dimensions, Text, TouchableOpacity } from "react-native";
 import { Accelerometer } from 'expo-sensors';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
 
-// Game Constants
 const PLAYER_WIDTH = 40;
 const PLAYER_HEIGHT = 40;
 const BLOCK_SIZE = 40;
 const PLAYER_Y = screenHeight - 100;
 
 export default function App() {
-  // Game State
   const [playerX, setPlayerX] = useState((screenWidth - PLAYER_WIDTH) / 2);
   const [blocks, setBlocks] = useState([]);
-  const [score, setScore] = useState(0); // Changed from seconds to score
+  const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [bestScore, setBestScore] = useState(0);
 
-  // Refs for stable access inside interval
   const playerXRef = useRef(playerX);
   const gameOverRef = useRef(gameOver);
 
-  // Update refs when state changes
   useEffect(() => {
     playerXRef.current = playerX;
   }, [playerX]);
@@ -33,7 +29,6 @@ export default function App() {
     gameOverRef.current = gameOver;
   }, [gameOver]);
 
-  // Load Best Score
   useEffect(() => {
     loadBestScore();
   }, []);
@@ -54,7 +49,6 @@ export default function App() {
     } catch (e) { console.log(e); }
   };
 
-  // Accelerometer Logic
   useEffect(() => {
     if (gameOver) return;
     Accelerometer.setUpdateInterval(20);
@@ -70,50 +64,43 @@ export default function App() {
     return () => subscription.remove();
   }, [gameOver]);
 
-  // Game Loop
   useEffect(() => {
     if (gameOver) return;
 
     const loop = setInterval(() => {
-      // 1. Spawn Blocks
       if (Math.random() < 0.05) {
         const newBlock = {
           id: Date.now() + Math.random(),
           x: Math.random() * (screenWidth - BLOCK_SIZE),
           y: -BLOCK_SIZE,
-          passed: false, // Track if passed
+          passed: false,
         };
         setBlocks(prev => [...prev, newBlock]);
       }
 
-      // 2. Move & Check
       setBlocks(prevBlocks => {
         const nextBlocks = [];
 
         prevBlocks.forEach(block => {
           const nextY = block.y + 7;
 
-          // Check Collision using REF
           if (
             block.x < playerXRef.current + PLAYER_WIDTH &&
             block.x + BLOCK_SIZE > playerXRef.current &&
             nextY < PLAYER_Y + PLAYER_HEIGHT &&
             nextY + BLOCK_SIZE > PLAYER_Y
           ) {
-            // Hit!
             if (!gameOverRef.current) {
               handleGameOver();
             }
-            return; // Don't add to nextBlocks (effectively removed, but game over handles reset)
+            return;
           }
 
-          // Check if passed screen
           if (nextY > screenHeight) {
-            // Block passed safely
             if (!block.passed) {
               setScore(s => s + 1);
             }
-            return; // Remove from array
+            return;
           }
 
           nextBlocks.push({ ...block, y: nextY });
@@ -122,16 +109,15 @@ export default function App() {
         return nextBlocks;
       });
 
-    }, 16); // Fixed 60 FPS
+    }, 16);
 
     return () => clearInterval(loop);
-  }, [gameOver]); // Only depends on gameOver, NOT playerX
+  }, [gameOver]);
 
   const handleGameOver = () => {
     setGameOver(true);
   };
 
-  // Save score when game over triggers
   useEffect(() => {
     if (gameOver) {
       saveBestScore(score);
